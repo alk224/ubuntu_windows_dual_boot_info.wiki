@@ -14,6 +14,15 @@ I also want to ensure that I painlessly get my system drivers back in place. Win
 
 ![belarc profile](https://github.com/alk224/ubuntu_windows_dual_boot_info/blob/master/img/img002.png)  
 
+I also make sure I have my Windows10 Product Key available. The easiest way is to harvest it from the OS. Open a an elevated terminal (choose "run as administrator") and type the following to get your product key:  
+
+    wmic path softwarelicensingservice get OA3xOriginalProductKey  
+
+Here is my result, with my key blurred out of course:  
+
+![win10 key](https://github.com/alk224/ubuntu_windows_dual_boot_info/blob/master/img/img003a.png)  
+
+
 
 
 
