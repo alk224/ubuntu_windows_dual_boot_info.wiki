@@ -40,4 +40,69 @@ Now that everything is in place, I can get to work. First, I open the bottom of 
 
 Insert the Windows 10 installation USB media and turn your system on. Some systems may require you to adventure into the BIOS settings to permit booting from USB. Either I had already done this during an earlier clean install, or it was already set up for USB boot and my computer booted right into Windows 10 setup. After clicking "Install now" the computer took a little bit while a "Setup is starting" screen just sat there. Eventually I click through the license agreement (I read it, no human cent-i-pad for me), and choose "Custom: Install Windows only (advanced)" on the next screen. Windows tells me my drive is formatted with an MBR partition table and my EFI system won't like it. This despite choosing GPT table in gparted, but I will simply try to recreate the partitioning scheme as originally planned, just starting with the Windows install. Using the partitioning tool in the Windows installer, I delete all of the existing partitions so that I can create a new first partition (128000MB) for Windows installation, just as before. This created 4 partitions for Windows which is probably why it didn't want to work before. 806.5GB remains as unallocated space at the end of the drive. I highlight Drive0 Parition 4 (Primary) and click "Next." This initiates the Windows installation and I can do something more useful for a while. At some point it asks to connect to a network, so I do so, and then choose "Use Express Settings" as I establish my settings. I skip the Microsoft Account screen because I don't use such things, and then set up my personal account. I still don't know how to use Cortana or if it is even helpful, so I also skip that part. Windows goes into its large font, color-changing, try-to-stay-calm-while-your-computer-does-apparently-nothing cycle for a while. I'm happy to only have to endure this once. After changing a few things that annoy me about bare Windows installs (background, task bar settings mostly), I shut down and prepare to install Ubuntu and finish partitioning the drive before migrating any files from my backup. 
 
+**Essential modifications in Windows before installing Ubuntu:**  
+
+Because I have UEFI, I need to do the following now, or my Ubuntu install will ruin my Windows install. I learned this the hard way! Go to system settings, then "System," "Power & Sleep," "Additional Power Settings." From here, choose "Choose what the power buttons do." Click "Change settings that are currently unavailable" and uncheck "Turn on fast startup," then choose "Save changes." Now power off the computer, remove the installation media and boot into BIOS (enter key on my system). In the BIOS I go to "Security" and select "Secure Boot." Now I disable Secure Boot and save and exit. BIOS changes with hardware so you may not see exactly the same thing, but you still must disable Secure Boot. I let Windows boot to the login screen and then power off.  
+
+**Ubuntu installation:**  
+
+I insert the Ubuntu installation USB media and power the computer on. I chose not to alter the boot order in my BIOS, so I use the Enter key to allow me to select which device to boot from and choose USB. This takes me to the familiar grub menu and I select "Install Ubuntu". I select English as language and select "Download updates while installing" and "Install this third-party software." There is a bit of a delay while the installer thinks before moving on. The next screen (Installation type) is where you make changes to the partitioning scheme. I wish to leave my Windows install alone and add an Ubuntu install while leaving still more space for the additional partitions, so I choose "Something else." This takes me to the partitioning tool and I need to make use of the free space rather than messing with the partitions that Windows just established. I select "free space" by clicking on the line (not the box that says format), and then click the "+" sign to add a new partition. I first need to make a place for the boot loader, so I will start with a 300MB partition (ext4) and select "/boot" for "Mount point." Then I need a partition for the Ubuntu system. This will be a 128000MB Primary partition at the beginning of the free space using ext4. Mount point is "/". Next I create a swap space, also at the beginning, size 7680MB. This switches the order of partitions from the initial plan, but it shouldn't matter. I will add the NTFS data partition after the two OSes are in place. I now have 7 partitions (the 4 Windows partitions plus the /boot, /, and swap I just added). I indicate the device for boot loader to match the /boot partition (or you will break Windows), and click "Install now". On the screen where you enter your user name, I choose "Log in automatically" because I find that super annoying. Do note this is less secure. The Ubuntu install goes relatively quickly compared to Windows, but I still have time to do something else. At the end of the install I shut down the computer and remove the installation media.  
+
+**Try to boot each OS:**  
+
+I turn on the computer and it goes right to the grub menu. This is important for a dual-boot system because it gives you the option of which OS to boot every time you turn it on or reboot. Ubuntu boots my default and after declining to upgrade to 16.04 I make a few little adjustments to Ubuntu like I did with Windows before rebooting to check the Windows side is still intact. Windows appears to boot normally. I log in to be sure nothing else is wrong, and then reboot back to the Ubuntu side.
+
+**Finishing the disk partitions from Ubuntu:**  
+
+I need to install some tools right now to make my life easier. They are, gparted which I will use for partitioning the rest of the drive, ntfs-3g so that Ubuntu will do this properly, allowing Windows to also use the same partition, and git which I will need later on for setting up my Ubuntu install.  
+
+    sudo apt-get install ntfs-3g git gparted  
+
+It tells me that ntfs-3g is already up to date, so it will only be installing git and gparted. This takes only a few seconds and then I start gparted with sudo:  
+
+    sudo gparted  
+
+I select the remainder of the drive (696GB) and create as "Primary Partition" using ntfs filesystem. To help things out later, I add the Label, "Data." I use the check button to apply these changes and upon refresh, I see my 8th partition with the "Data" label and close gparted.
+
+**Auto-mount data partition in Ubuntu:**  
+
+First I need a place to mount my data partition to. Slightly confusingly, I will use the location "/mnt/storage" for this task. Start by creating a directory there:  
+
+    sudo mkdir /mnt/storage  
+
+Next I need to change my fstab file. Most guides will suggest to make a backup first, but "Danger" is my middle name... First I need to know the UUID of the data partition (partition 8). Execute:  
+
+    sudo blkid  
+
+This shows most of the partitions including the data partition (/dev/sda8). I copy the UUID of the partition (no quotes). Remember that copy/paste into/out of terminal in Ubuntu is ctrl-shift-c/v. Then I use nano to edit fstab:  
+
+    sudo nano /etc/fstab  
+
+I go to the bottom of the file and add the following including the comment line in case I need to change something years from now and forgot about this exercise:  
+
+    ## mount data partition  
+    UUID=4827B33E7910F8C0    /mnt/storage    ntfs-3g    auto,user,rw    0    0  
+
+This gives it the UUID of the partition (unique to my drive here), tells it to use the mount point we just created, use the ntfs-3g driver, auto mount at boot, accessible to users, read/write access, skip file system checks. Now reboot back into Ubuntu.  
+
+**Set up subdirectories in Ubuntu:**  
+
+I will use gedit to edit my ~/.config/user-dirs.dirs.  
+
+    gedit ~/.config/user-dirs.dirs  
+
+There will be a list of all the usual folders you might find in a user's profile with a path set using the $HOME variable. In most of the lines I will replace this variable with the absolute path of the data mount point (/mnt/storage). I will leave the path alone for "Templates," "Public," and "Desktop." Templates and Public are specific to Ubuntu and this way my Windows and Ubuntu desktops will not get cluttered uniformly.  
+
+**Set up subdirectories in Windows:**  
+
+Reboot, booting into Windows this time. Open Windows Explorer and you will see the Data partition under "This PC." It shows up as drive D: on my system. Under "This PC" you can also see several items with look exactly like the list you just redirected on the Ubuntu side. Remember we are leaving "Desktop" alone, but we need to change paths for Documents, Downloads, Music, Pictures, and Videos. Starting with Documents, I right-click on it and choose "Properties." Select the "Location" tab. Click on the "Move" button, highlight drive D: in the destination window, and create a new folder called Documents. Since this is exactly what Ubuntu is also expecting, this should allow both OSes to address the same directory. Click Apply and agree to move everything over. Repeat for the other directories.  
+
+**Adjust automatic download settings for other programs:**  
+
+Mostly I am referring to web browsers here, but any other program which might try to just download things for some reason should know where the proper download location is. Just remember it is D:\Downloads for Windows or /mnt/storage/Downloads for Ubuntu.  
+
+**Mount any external device where your backup resides and restore files:**  
+
+I won't actually go into this here, but now I can reconstitute my computer. Since everything I really care about was on the Windows side, I will start with restoring files to Windows.  
+
 
